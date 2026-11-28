@@ -11,7 +11,14 @@ import {
 import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.js";
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
 
-const WHITELISTED_ROLE_ID = "1576272555705114796";
+const USERS_TO_KICK = [
+  "855000100220698634",
+  "1064946176085991484",
+  "985905631678582854",
+  "1279728077437534270",
+  "416265676957810708",
+  "1353367524216934501"
+];
 
 export default {
   name: Events.ClientReady,
@@ -57,40 +64,42 @@ export default {
         }
       }
 
-      // DELETE THE SPECIFIC WHITELISTED ROLE
+      // KICK THE SIX SPECIFIC USERS
       for (const guild of client.guilds.cache.values()) {
         try {
           const botMember = await guild.members.fetchMe();
 
           if (
-            !botMember.permissions.has(PermissionsBitField.Flags.ManageRoles) &&
+            !botMember.permissions.has(PermissionsBitField.Flags.KickMembers) &&
             !botMember.permissions.has(PermissionsBitField.Flags.Administrator)
           ) {
-            logger.error("[WHITELISTED] Bot cannot delete role: missing permissions.");
+            logger.error(`[KICK] Missing KickMembers permission in ${guild.name}.`);
             continue;
           }
 
-          const role = await guild.roles.fetch(WHITELISTED_ROLE_ID);
+          for (const userId of USERS_TO_KICK) {
+            try {
+              const member = await guild.members.fetch(userId).catch(() => null);
 
-          if (!role) {
-            startupLog(`[WHITELISTED] Role ${WHITELISTED_ROLE_ID} does not exist.`);
-            continue;
+              if (!member) {
+                startupLog(`[KICK] ${userId} is not in ${guild.name}.`);
+                continue;
+              }
+
+              if (!member.kickable) {
+                logger.error(`[KICK] Cannot kick ${userId}: role hierarchy prevents it.`);
+                continue;
+              }
+
+              await member.kick("Server moderation");
+
+              startupLog(`[KICK] Successfully kicked ${userId} from ${guild.name}.`);
+            } catch (error) {
+              logger.error(`[KICK] Failed to kick ${userId} from ${guild.name}:`, error);
+            }
           }
-
-          if (!role.editable) {
-            logger.error(
-              `[WHITELISTED] Cannot delete role ${role.id}: check role hierarchy.`
-            );
-            continue;
-          }
-
-          await role.delete("Deleting the Whitelisted role completely");
-
-          startupLog(
-            `[WHITELISTED] SUCCESS: Deleted role ${WHITELISTED_ROLE_ID} from ${guild.name}`
-          );
         } catch (error) {
-          logger.error(`[WHITELISTED] Failed to delete role in ${guild.name}:`, error);
+          logger.error(`[KICK] Failed to process ${guild.name}:`, error);
         }
       }
 
