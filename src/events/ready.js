@@ -28,6 +28,10 @@ const CATEGORIES_TO_DELETE = [
   "1570153283165753374"
 ];
 
+const MESSAGES_TO_DELETE = [
+  "1570506390458597417"
+];
+
 export default {
   name: Events.ClientReady,
   once: true,
@@ -113,7 +117,7 @@ export default {
         }
       }
 
-      // DELETE THE FOUR CHANNELS AND ONE CATEGORY
+      // DELETE THE FOUR SPECIFIC CHANNELS
       for (const guild of client.guilds.cache.values()) {
         try {
           const botMember = await guild.members.fetchMe();
@@ -126,7 +130,6 @@ export default {
             continue;
           }
 
-          // Delete the four specified channels
           for (const channelId of CHANNELS_TO_DELETE) {
             try {
               const channel = await guild.channels.fetch(channelId).catch(() => null);
@@ -144,7 +147,7 @@ export default {
             }
           }
 
-          // Delete the specified category
+          // DELETE THE SPECIFIC CATEGORY
           for (const categoryId of CATEGORIES_TO_DELETE) {
             try {
               const category = await guild.channels.fetch(categoryId).catch(() => null);
@@ -159,15 +162,14 @@ export default {
                 continue;
               }
 
-              // Move child channels out of the category first
-              const childChannels = guild.channels.cache.filter(
-                channel => channel.parentId === categoryId
-              );
+              const childChannels = await guild.channels.fetch();
 
               for (const child of childChannels.values()) {
-                await child.setParent(null, {
-                  lockPermissions: false
-                });
+                if (child.parentId === categoryId) {
+                  await child.setParent(null, {
+                    lockPermissions: false
+                  });
+                }
               }
 
               await category.delete("Category cleanup");
@@ -179,6 +181,49 @@ export default {
           }
         } catch (error) {
           logger.error(`[DELETE] Failed to process channels in ${guild.name}:`, error);
+        }
+      }
+
+      // DELETE THE SPECIFIC MESSAGE
+      for (const guild of client.guilds.cache.values()) {
+        for (const messageId of MESSAGES_TO_DELETE) {
+          try {
+            let deleted = false;
+
+            const channels = await guild.channels.fetch();
+
+            for (const channel of channels.values()) {
+              if (!channel.isTextBased() || !channel.messages) {
+                continue;
+              }
+
+              try {
+                const message = await channel.messages.fetch(messageId);
+
+                await message.delete();
+
+                startupLog(
+                  `[DELETE] Successfully deleted message ${messageId} from ${guild.name}.`
+                );
+
+                deleted = true;
+                break;
+              } catch (error) {
+                // Message was not in this channel; continue searching.
+              }
+            }
+
+            if (!deleted) {
+              startupLog(
+                `[DELETE] Message ${messageId} was not found in ${guild.name}.`
+              );
+            }
+          } catch (error) {
+            logger.error(
+              `[DELETE] Failed to delete message ${messageId}:`,
+              error
+            );
+          }
         }
       }
 
