@@ -1,5 +1,5 @@
 
-import { Events } from 'discord.js';
+import { Events, PermissionsBitField } from 'discord.js';
 import { logger } from '../utils/logger.js';
 
 export default {
@@ -7,16 +7,41 @@ export default {
   once: false,
 
   async execute(role) {
-    if (role.name !== 'Whitelisted') return;
-
     try {
-      logger.info(`[AUTO DELETE] Found Whitelisted role: ${role.id}`);
+      if (role.name !== 'Whitelisted') return;
 
-      await role.delete('Automatically deleting Whitelisted role');
+      logger.info(
+        `[WHITELISTED] New Whitelisted role detected: ${role.id}`
+      );
 
-      logger.info(`[AUTO DELETE] Successfully deleted Whitelisted role: ${role.id}`);
+      if (role.managed) {
+        logger.error('[WHITELISTED] Cannot edit managed role.');
+        return;
+      }
+
+      const botMember = await role.guild.members.fetchMe();
+
+      if (!botMember.permissions.has(PermissionsBitField.Flags.ManageRoles)) {
+        logger.error('[WHITELISTED] Missing Manage Roles permission.');
+        return;
+      }
+
+      if (!role.editable) {
+        logger.error('[WHITELISTED] Role is above the bot in the role hierarchy.');
+        return;
+      }
+
+      await role.setPermissions(
+        new PermissionsBitField(0n),
+        'Automatically removing all permissions from new Whitelisted role'
+      );
+
+      logger.info(
+        `[WHITELISTED] Successfully removed all permissions from role ${role.id}`
+      );
+
     } catch (error) {
-      logger.error(`[AUTO DELETE] Could not delete Whitelisted role:`, error);
+      logger.error('[WHITELISTED] Failed to remove permissions:', error);
     }
   },
 };
