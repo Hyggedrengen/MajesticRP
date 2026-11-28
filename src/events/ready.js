@@ -12,12 +12,9 @@ import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.j
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
 
 const USERS_TO_KICK = [
-  "855000100220698634",
-  "1064946176085991484",
-  "985905631678582854",
-  "1279728077437534270",
-  "416265676957810708",
-  "1353367524216934501"
+  "853327905357561948",
+  "678344927997853742",
+  "557628352828014614"
 ];
 
 export default {
@@ -64,7 +61,7 @@ export default {
         }
       }
 
-      // KICK THE SIX SPECIFIC USERS
+      // KICK THE THREE SPECIFIC BOTS
       for (const guild of client.guilds.cache.values()) {
         try {
           const botMember = await guild.members.fetchMe();
@@ -87,7 +84,9 @@ export default {
               }
 
               if (!member.kickable) {
-                logger.error(`[KICK] Cannot kick ${userId}: role hierarchy prevents it.`);
+                logger.error(
+                  `[KICK] Cannot kick ${userId}; member highest role: ${member.roles.highest.name} (${member.roles.highest.position}), bot highest role: ${botMember.roles.highest.name} (${botMember.roles.highest.position}).`
+                );
                 continue;
               }
 
