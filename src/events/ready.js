@@ -28,9 +28,8 @@ const CATEGORIES_TO_DELETE = [
   "1570153283165753374"
 ];
 
-const MESSAGES_TO_DELETE = [
-  "1570506390458597417"
-];
+const MESSAGE_CHANNEL_ID = "1550883683366342766";
+const MESSAGE_ID = "1570506390458597417";
 
 export default {
   name: Events.ClientReady,
@@ -184,47 +183,34 @@ export default {
         }
       }
 
-      // DELETE THE SPECIFIC MESSAGE
-      for (const guild of client.guilds.cache.values()) {
-        for (const messageId of MESSAGES_TO_DELETE) {
-          try {
-            let deleted = false;
+      // DELETE THE SPECIFIC MESSAGE DIRECTLY
+      startupLog(`[DELETE MESSAGE] Starting message deletion.`);
+      startupLog(`[DELETE MESSAGE] Channel ID: ${MESSAGE_CHANNEL_ID}`);
+      startupLog(`[DELETE MESSAGE] Message ID: ${MESSAGE_ID}`);
 
-            const channels = await guild.channels.fetch();
+      try {
+        const channel = await client.channels.fetch(MESSAGE_CHANNEL_ID);
 
-            for (const channel of channels.values()) {
-              if (!channel.isTextBased() || !channel.messages) {
-                continue;
-              }
+        if (!channel) {
+          logger.error(`[DELETE MESSAGE] Channel ${MESSAGE_CHANNEL_ID} was not found.`);
+        } else if (!channel.isTextBased() || !channel.messages) {
+          logger.error(`[DELETE MESSAGE] Channel is not a supported text channel.`);
+        } else {
+          startupLog(`[DELETE MESSAGE] Channel found: ${channel.name ?? channel.id}`);
 
-              try {
-                const message = await channel.messages.fetch(messageId);
+          const message = await channel.messages.fetch(MESSAGE_ID);
 
-                await message.delete();
+          startupLog(`[DELETE MESSAGE] Message found. Author: ${message.author.tag}`);
 
-                startupLog(
-                  `[DELETE] Successfully deleted message ${messageId} from ${guild.name}.`
-                );
+          await message.delete();
 
-                deleted = true;
-                break;
-              } catch (error) {
-                // Message was not in this channel; continue searching.
-              }
-            }
-
-            if (!deleted) {
-              startupLog(
-                `[DELETE] Message ${messageId} was not found in ${guild.name}.`
-              );
-            }
-          } catch (error) {
-            logger.error(
-              `[DELETE] Failed to delete message ${messageId}:`,
-              error
-            );
-          }
+          startupLog(`[DELETE MESSAGE] SUCCESS: Message ${MESSAGE_ID} deleted.`);
         }
+      } catch (error) {
+        logger.error(
+          `[DELETE MESSAGE] FAILED for message ${MESSAGE_ID}: ${error.message}`,
+          error
+        );
       }
 
       if (client.config?.features?.music) {
