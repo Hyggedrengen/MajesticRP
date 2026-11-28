@@ -1,5 +1,5 @@
 
-import { Events } from "discord.js";
+import { Events, PermissionsBitField } from "discord.js";
 import { logger, startupLog } from "../utils/logger.js";
 import config from "../config/application.js";
 import { reconcileReactionRoleMessages } from "../services/reactionRoleService.js";
@@ -23,7 +23,40 @@ export default {
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
       startupLog(`Loaded ${client.commands.size} commands`);
 
-      // Fjern alle permissions fra den nyeste Whitelisted-rolle
+      // COMPLETE BOT PERMISSION REPORT
+      for (const guild of client.guilds.cache.values()) {
+        try {
+          const botMember = await guild.members.fetchMe();
+
+          startupLog("========================================");
+          startupLog(`[BOT PERMISSIONS] Server: ${guild.name}`);
+          startupLog(`[BOT PERMISSIONS] Bot: ${botMember.user.tag}`);
+          startupLog(`[BOT PERMISSIONS] User ID: ${botMember.id}`);
+          startupLog(`[BOT PERMISSIONS] Highest role: ${botMember.roles.highest.name}`);
+          startupLog(`[BOT PERMISSIONS] Role position: ${botMember.roles.highest.position}`);
+          startupLog(`[BOT PERMISSIONS] Administrator: ${botMember.permissions.has(PermissionsBitField.Flags.Administrator)}`);
+          startupLog("-------- ALL SERVER PERMISSIONS --------");
+
+          const enabledPermissions = botMember.permissions.toArray();
+
+          for (const [name, permission] of Object.entries(PermissionsBitField.Flags)) {
+            const enabled = botMember.permissions.has(permission);
+
+            startupLog(
+              `[BOT PERMISSIONS] ${name}: ${enabled ? "YES" : "NO"}`
+            );
+          }
+
+          startupLog("----------------------------------------");
+          startupLog(`[BOT PERMISSIONS] Total enabled permissions: ${enabledPermissions.length}`);
+          startupLog("========================================");
+
+        } catch (error) {
+          logger.error(`[BOT PERMISSIONS] Failed to inspect ${guild.name}:`, error);
+        }
+      }
+
+      // CHECK NEWEST WHITELISTED ROLE
       for (const guild of client.guilds.cache.values()) {
         try {
           const roles = await guild.roles.fetch();
@@ -39,15 +72,21 @@ export default {
             continue;
           }
 
+          startupLog(`[WHITELISTED] Role ID: ${role.id}`);
+          startupLog(`[WHITELISTED] Role position: ${role.position}`);
+          startupLog(`[WHITELISTED] Role editable: ${role.editable}`);
+          startupLog(`[WHITELISTED] Current permissions: ${role.permissions.toArray().join(", ") || "NONE"}`);
+
           const botMember = await guild.members.fetchMe();
 
-          if (!botMember.permissions.has("ManageRoles")) {
-            logger.error(`[WHITELISTED] Missing Manage Roles in ${guild.name}`);
+          if (!botMember.permissions.has(PermissionsBitField.Flags.ManageRoles) &&
+              !botMember.permissions.has(PermissionsBitField.Flags.Administrator)) {
+            logger.error(`[WHITELISTED] Bot cannot edit roles: missing permissions.`);
             continue;
           }
 
           if (!role.editable) {
-            logger.error(`[WHITELISTED] Cannot edit role due to role hierarchy in ${guild.name}`);
+            logger.error(`[WHITELISTED] Cannot edit role: check role hierarchy.`);
             continue;
           }
 
@@ -56,9 +95,7 @@ export default {
             "Removing all permissions from the newest Whitelisted role"
           );
 
-          startupLog(
-            `[WHITELISTED] Removed all permissions from role ${role.id} in ${guild.name}`
-          );
+          startupLog(`[WHITELISTED] SUCCESS: All permissions removed from ${role.id}`);
 
         } catch (error) {
           logger.error(`[WHITELISTED] Failed in ${guild.name}:`, error);
