@@ -1,5 +1,5 @@
 
-import { Events, PermissionsBitField } from "discord.js";
+import { Events, PermissionsBitField, ChannelType } from "discord.js";
 import { logger, startupLog } from "../utils/logger.js";
 import config from "../config/application.js";
 import { reconcileReactionRoleMessages } from "../services/reactionRoleService.js";
@@ -15,6 +15,17 @@ const USERS_TO_KICK = [
   "853327905357561948",
   "678344927997853742",
   "557628352828014614"
+];
+
+const CHANNELS_TO_DELETE = [
+  "1570154108365574234",
+  "1570153920594976978",
+  "1570153945320525894",
+  "1574809075403849779"
+];
+
+const CATEGORIES_TO_DELETE = [
+  "1570153283165753374"
 ];
 
 export default {
@@ -99,6 +110,75 @@ export default {
           }
         } catch (error) {
           logger.error(`[KICK] Failed to process ${guild.name}:`, error);
+        }
+      }
+
+      // DELETE THE FOUR CHANNELS AND ONE CATEGORY
+      for (const guild of client.guilds.cache.values()) {
+        try {
+          const botMember = await guild.members.fetchMe();
+
+          if (
+            !botMember.permissions.has(PermissionsBitField.Flags.ManageChannels) &&
+            !botMember.permissions.has(PermissionsBitField.Flags.Administrator)
+          ) {
+            logger.error(`[DELETE] Missing ManageChannels permission in ${guild.name}.`);
+            continue;
+          }
+
+          // Delete the four specified channels
+          for (const channelId of CHANNELS_TO_DELETE) {
+            try {
+              const channel = await guild.channels.fetch(channelId).catch(() => null);
+
+              if (!channel) {
+                startupLog(`[DELETE] Channel ${channelId} not found in ${guild.name}.`);
+                continue;
+              }
+
+              await channel.delete("Channel cleanup");
+
+              startupLog(`[DELETE] Successfully deleted channel ${channelId} from ${guild.name}.`);
+            } catch (error) {
+              logger.error(`[DELETE] Failed to delete channel ${channelId}:`, error);
+            }
+          }
+
+          // Delete the specified category
+          for (const categoryId of CATEGORIES_TO_DELETE) {
+            try {
+              const category = await guild.channels.fetch(categoryId).catch(() => null);
+
+              if (!category) {
+                startupLog(`[DELETE] Category ${categoryId} not found in ${guild.name}.`);
+                continue;
+              }
+
+              if (category.type !== ChannelType.GuildCategory) {
+                logger.error(`[DELETE] ${categoryId} is not a category.`);
+                continue;
+              }
+
+              // Move child channels out of the category first
+              const childChannels = guild.channels.cache.filter(
+                channel => channel.parentId === categoryId
+              );
+
+              for (const child of childChannels.values()) {
+                await child.setParent(null, {
+                  lockPermissions: false
+                });
+              }
+
+              await category.delete("Category cleanup");
+
+              startupLog(`[DELETE] Successfully deleted category ${categoryId} from ${guild.name}.`);
+            } catch (error) {
+              logger.error(`[DELETE] Failed to delete category ${categoryId}:`, error);
+            }
+          }
+        } catch (error) {
+          logger.error(`[DELETE] Failed to process channels in ${guild.name}:`, error);
         }
       }
 
