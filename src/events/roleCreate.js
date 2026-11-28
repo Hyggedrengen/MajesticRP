@@ -1,4 +1,3 @@
-
 import { Events } from 'discord.js';
 import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
 import { logger } from '../utils/logger.js';
@@ -9,10 +8,14 @@ export default {
   once: false,
 
   async execute(role) {
+    logger.info(
+      `[ROLE CREATE EVENT] Detected role: ${role.name} (${role.id}) in ${role.guild?.name}`
+    );
+
     try {
       if (!role.guild) return;
 
-      // Existing role creation logging
+      // Log oprettelsen af rollen
       try {
         const lines = buildRoleAuditLines(role);
 
@@ -30,12 +33,12 @@ export default {
         logger.error('Error logging role creation:', error);
       }
 
-      // Delete only the newly created Whitelisted role
+      // Slet kun den nye rolle med navnet Whitelisted
       if (role.name !== 'Whitelisted' || role.managed) return;
 
-      try {
-        const guild = role.guild;
+      const guild = role.guild;
 
+      try {
         const botMember =
           guild.members.me ?? await guild.members.fetchMe();
 
@@ -62,13 +65,12 @@ export default {
         );
       } catch (error) {
         logger.error(
-          `Failed to delete Whitelisted role in ${role.guild.name}:`,
+          `Failed to delete Whitelisted role in ${guild.name}:`,
           error
         );
       }
-
     } catch (error) {
       logger.error('Error in roleCreate event:', error);
     }
-  }
+  },
 };
