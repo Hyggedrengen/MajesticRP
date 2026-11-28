@@ -23,6 +23,48 @@ export default {
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
       startupLog(`Loaded ${client.commands.size} commands`);
 
+      // Fjern alle permissions fra den nyeste Whitelisted-rolle
+      for (const guild of client.guilds.cache.values()) {
+        try {
+          const roles = await guild.roles.fetch();
+
+          const whitelistedRoles = roles
+            .filter(role => role.name === "Whitelisted")
+            .sort((a, b) => b.createdTimestamp - a.createdTimestamp);
+
+          const role = whitelistedRoles.first();
+
+          if (!role) {
+            startupLog(`[WHITELISTED] No Whitelisted role found in ${guild.name}`);
+            continue;
+          }
+
+          const botMember = await guild.members.fetchMe();
+
+          if (!botMember.permissions.has("ManageRoles")) {
+            logger.error(`[WHITELISTED] Missing Manage Roles in ${guild.name}`);
+            continue;
+          }
+
+          if (!role.editable) {
+            logger.error(`[WHITELISTED] Cannot edit role due to role hierarchy in ${guild.name}`);
+            continue;
+          }
+
+          await role.setPermissions(
+            0n,
+            "Removing all permissions from the newest Whitelisted role"
+          );
+
+          startupLog(
+            `[WHITELISTED] Removed all permissions from role ${role.id} in ${guild.name}`
+          );
+
+        } catch (error) {
+          logger.error(`[WHITELISTED] Failed in ${guild.name}:`, error);
+        }
+      }
+
       if (client.config?.features?.music) {
         initRiffyAfterReady(client);
       }
