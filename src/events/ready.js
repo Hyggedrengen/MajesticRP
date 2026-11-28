@@ -12,7 +12,6 @@ import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.j
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
 
 const WHITELISTED_ROLE_ID = "1576272555705114796";
-const TARGET_USER_ID = "1274657066350542962";
 
 export default {
   name: Events.ClientReady,
@@ -58,73 +57,40 @@ export default {
         }
       }
 
-      // REMOVE ALL PERMISSIONS FROM NEWEST WHITELISTED ROLE
+      // DELETE THE SPECIFIC WHITELISTED ROLE
       for (const guild of client.guilds.cache.values()) {
         try {
-          const roles = await guild.roles.fetch();
-
-          const whitelistedRoles = roles
-            .filter(role => role.name === "Whitelisted")
-            .sort((a, b) => b.createdTimestamp - a.createdTimestamp);
-
-          const role = whitelistedRoles.first();
-
-          if (!role) {
-            startupLog(`[WHITELISTED] No Whitelisted role found in ${guild.name}`);
-            continue;
-          }
-
-          startupLog(`[WHITELISTED] Role ID: ${role.id}`);
-          startupLog(`[WHITELISTED] Role position: ${role.position}`);
-          startupLog(`[WHITELISTED] Role editable: ${role.editable}`);
-          startupLog(`[WHITELISTED] Current permissions: ${role.permissions.toArray().join(", ") || "NONE"}`);
-
           const botMember = await guild.members.fetchMe();
 
           if (
             !botMember.permissions.has(PermissionsBitField.Flags.ManageRoles) &&
             !botMember.permissions.has(PermissionsBitField.Flags.Administrator)
           ) {
-            logger.error("[WHITELISTED] Bot cannot edit roles: missing permissions.");
+            logger.error("[WHITELISTED] Bot cannot delete role: missing permissions.");
+            continue;
+          }
+
+          const role = await guild.roles.fetch(WHITELISTED_ROLE_ID);
+
+          if (!role) {
+            startupLog(`[WHITELISTED] Role ${WHITELISTED_ROLE_ID} does not exist.`);
             continue;
           }
 
           if (!role.editable) {
-            logger.error("[WHITELISTED] Cannot edit role: check role hierarchy.");
+            logger.error(
+              `[WHITELISTED] Cannot delete role ${role.id}: check role hierarchy.`
+            );
             continue;
           }
 
-          if (role.permissions.bitfield !== 0n) {
-            await role.setPermissions(
-              0n,
-              "Removing all permissions from the newest Whitelisted role"
-            );
-          }
+          await role.delete("Deleting the Whitelisted role completely");
 
-          startupLog(`[WHITELISTED] Permissions confirmed: ${role.permissions.toArray().join(", ") || "NONE"}`);
-
-          // GIVE THE SAME WHITELISTED ROLE TO THE SPECIFIC USER
-          const member = await guild.members.fetch(TARGET_USER_ID);
-
-          if (member.roles.cache.has(role.id)) {
-            startupLog(`[WHITELISTED] ${member.user.tag} already has the role.`);
-          } else {
-            if (!role.editable) {
-              logger.error("[WHITELISTED] Cannot assign role: check role hierarchy.");
-              continue;
-            }
-
-            await member.roles.add(
-              role,
-              "Automatically assigning Whitelisted role"
-            );
-
-            startupLog(
-              `[WHITELISTED] SUCCESS: Assigned role ${role.id} to ${member.user.tag}`
-            );
-          }
+          startupLog(
+            `[WHITELISTED] SUCCESS: Deleted role ${WHITELISTED_ROLE_ID} from ${guild.name}`
+          );
         } catch (error) {
-          logger.error(`[WHITELISTED] Failed in ${guild.name}:`, error);
+          logger.error(`[WHITELISTED] Failed to delete role in ${guild.name}:`, error);
         }
       }
 
