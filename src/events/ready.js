@@ -11,36 +11,6 @@ import {
 import { reconcileLevelRoles } from "../services/leveling/levelRoleSyncService.js";
 import { initRiffyAfterReady } from "../services/music/riffySetup.js";
 
-async function deleteWhitelistedRole(client) {
-  for (const guild of client.guilds.cache.values()) {
-    try {
-      const roles = await guild.roles.fetch();
-
-      const whitelistedRoles = roles.filter(
-        (role) => role.name === "Whitelisted" && !role.managed
-      );
-
-      if (whitelistedRoles.size === 0) {
-        startupLog(`No Whitelisted role found in ${guild.name}`);
-        continue;
-      }
-
-      for (const role of whitelistedRoles.values()) {
-        await role.delete("Deleting Whitelisted role");
-
-        startupLog(
-          `Deleted Whitelisted role in ${guild.name}`
-        );
-      }
-    } catch (error) {
-      logger.error(
-        `Could not delete Whitelisted role in ${guild.name}:`,
-        error
-      );
-    }
-  }
-}
-
 export default {
   name: Events.ClientReady,
   once: true,
@@ -52,9 +22,6 @@ export default {
       startupLog(`Ready! Logged in as ${client.user.tag}`);
       startupLog(`Serving ${client.guilds.cache.size} guild(s)`);
       startupLog(`Loaded ${client.commands.size} commands`);
-
-      // Delete Whitelisted role.
-      await deleteWhitelistedRole(client);
 
       if (client.config?.features?.music) {
         initRiffyAfterReady(client);
@@ -94,6 +61,7 @@ export default {
       startupLog(
         `Level role sync: scanned ${levelRoleSummary.scannedGuilds} guilds, pruned ${levelRoleSummary.prunedRewardEntries} stale rewards, re-awarded ${levelRoleSummary.rolesReAwarded} roles, errors ${levelRoleSummary.errors}`
       );
+
     } catch (error) {
       logger.error("Error in ready event:", error);
     }
