@@ -1,3 +1,4 @@
+
 import { Events } from 'discord.js';
 import { logEvent, EVENT_TYPES } from '../services/loggingService.js';
 import { logger } from '../utils/logger.js';
@@ -8,14 +9,14 @@ export default {
   once: false,
 
   async execute(role) {
-    logger.info(
-      `[ROLE CREATE EVENT] Detected role: ${role.name} (${role.id}) in ${role.guild?.name}`
-    );
-
     try {
       if (!role.guild) return;
 
-      // Log oprettelsen af rollen
+      logger.info(
+        `[ROLE CREATE] Event fired! Role: "${role.name}" | ID: ${role.id} | Server: ${role.guild.name}`
+      );
+
+      // Behold den normale logning af nye roller
       try {
         const lines = buildRoleAuditLines(role);
 
@@ -30,47 +31,47 @@ export default {
           },
         });
       } catch (error) {
-        logger.error('Error logging role creation:', error);
+        logger.error('[ROLE CREATE] Error logging role creation:', error);
       }
 
-      // Slet kun den nye rolle med navnet Whitelisted
-      if (role.name !== 'Whitelisted' || role.managed) return;
+      // Slet kun den nyoprettede Whitelisted-rolle
+      if (role.name !== 'Whitelisted') return;
 
-      const guild = role.guild;
+      logger.info(
+        `[ROLE CREATE] Whitelisted detected! Attempting deletion of ${role.id}`
+      );
 
-      try {
-        const botMember =
-          guild.members.me ?? await guild.members.fetchMe();
+      if (role.managed) {
+        logger.error('[ROLE CREATE] Cannot delete: role is managed.');
+        return;
+      }
 
-        if (!botMember.permissions.has('ManageRoles')) {
-          logger.error(
-            `Cannot delete Whitelisted role in ${guild.name}: missing Manage Roles permission`
-          );
-          return;
-        }
+      const botMember = await role.guild.members.fetchMe();
 
-        if (role.position >= botMember.roles.highest.position) {
-          logger.error(
-            `Cannot delete Whitelisted role in ${guild.name}: role hierarchy issue`
-          );
-          return;
-        }
-
-        await role.delete(
-          'Automatically deleting newly created Whitelisted role'
-        );
-
-        logger.info(
-          `Deleted newly created Whitelisted role (${role.id}) in ${guild.name}`
-        );
-      } catch (error) {
+      if (!botMember.permissions.has('ManageRoles')) {
         logger.error(
-          `Failed to delete Whitelisted role in ${guild.name}:`,
-          error
+          '[ROLE CREATE] Cannot delete: bot is missing Manage Roles permission.'
         );
+        return;
       }
+
+      if (!role.editable) {
+        logger.error(
+          '[ROLE CREATE] Cannot delete: role is not editable. Check role hierarchy.'
+        );
+        return;
+      }
+
+      await role.delete(
+        'Automatically deleting newly created Whitelisted role'
+      );
+
+      logger.info(
+        `[ROLE CREATE] SUCCESS! Deleted Whitelisted role ${role.id} in ${role.guild.name}`
+      );
+
     } catch (error) {
-      logger.error('Error in roleCreate event:', error);
+      logger.error('[ROLE CREATE] DELETION FAILED:', error);
     }
   },
 };
